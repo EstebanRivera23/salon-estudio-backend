@@ -33,7 +33,7 @@ Todos responden con *acknowledgement* (`socket.emitWithAck(evento, datos)`):
 | `chat:historial` | `{ salaId, antesDe? }` | `{ mensajes, hayMas }` — 30 por página, del más viejo al más nuevo. Para cargar los anteriores, enviar `antesDe` = `creadoEn` del mensaje más viejo que ya se muestra |
 | `presencia:estado` | `{ salaId, microfono: boolean, camara: boolean, pantalla?: boolean }` | `{}`. Si no se manda `pantalla`, se conserva la anterior. Un estado igual al que ya tenía no se reenvía a la sala |
 
-Códigos de error: `SALA_NO_ENCONTRADA` (la sala no existe o fue eliminada mientras estaban conectados; en `chat:enviar` y `chat:historial` se valida en memoria desde el listener de `rooms`, sin leer Firestore en cada mensaje ni guardar mensajes en salas eliminadas), `NO_ESTAS_EN_SALA` (intenta usar una sala a la que no entró), `MENSAJE_VACIO`, `MENSAJE_LARGO`, `DATOS_INVALIDOS`, `ERROR_SERVIDOR`.
+Códigos de error: `SALA_NO_ENCONTRADA` (la sala no existe o fue eliminada mientras estaban conectados; en `chat:enviar` y `chat:historial` se valida en memoria desde el listener de `rooms`, sin leer Firestore en cada mensaje ni guardar mensajes en salas eliminadas), `NO_ESTAS_EN_SALA` (intenta usar una sala a la que no entró), `MENSAJE_VACIO`, `MENSAJE_LARGO`, `DEMASIADOS_MENSAJES` (más de 5 mensajes en 5 segundos desde la misma conexión; anti-spam, S6-C07), `DATOS_INVALIDOS`, `ERROR_SERVIDOR`.
 
 ## 3. Del servidor al cliente
 
