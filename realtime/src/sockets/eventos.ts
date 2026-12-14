@@ -7,6 +7,9 @@ import { registrarSenalizacion } from './senalizacion';
 
 export const LARGO_MAXIMO_MENSAJE = 1000;
 export const MENSAJES_POR_PAGINA = 30;
+/** Límite anti-spam del chat (S6-C07): máximo de mensajes por persona en la ventana. */
+export const LIMITE_MENSAJES = 5;
+export const VENTANA_MENSAJES_MS = 5000;
 const ID_SALA_REGEX = /^[A-Z0-9]{8}$/;
 
 export type Ack = (respuesta: Record<string, unknown>) => void;
@@ -18,6 +21,7 @@ export const ERRORES = {
   DESTINO_NO_ESTA: 'Esa persona ya no está en la sala.',
   MENSAJE_VACIO: 'Escribe un mensaje antes de enviarlo.',
   MENSAJE_LARGO: `El mensaje puede tener máximo ${LARGO_MAXIMO_MENSAJE} caracteres.`,
+  DEMASIADOS_MENSAJES: 'Estás enviando mensajes muy rápido. Espera unos segundos.',
   ERROR_SERVIDOR: 'No se pudo completar la acción. Intenta de nuevo.',
 } as const;
 
@@ -104,6 +108,8 @@ export function registrarEventos(io: Server, presencia = new Presencia()): () =>
 
   io.on('connection', (socket: Socket) => {
     const { usuario } = socket.data as DatosSocket;
+    /** Momentos de los últimos mensajes de esta conexión (anti-spam del chat). */
+    const enviosRecientes: number[] = [];
 
     const emitirParticipantes = (salaId: string) => {
       io.to(salaId).emit('sala:participantes', { salaId, participantes: presencia.listar(salaId) });
@@ -181,6 +187,14 @@ export function registrarEventos(io: Server, presencia = new Presencia()): () =>
       const texto = (datos as { texto?: unknown }).texto;
       if (typeof texto !== 'string' || texto.trim() === '') return fallo(ack, 'MENSAJE_VACIO');
       if (texto.trim().length > LARGO_MAXIMO_MENSAJE) return fallo(ack, 'MENSAJE_LARGO');
+
+      // Anti-spam: ventana deslizante por conexión
+      const ahora = Date.now();
+      while (enviosRecientes.length > 0 && ahora - enviosRecientes[0] >= VENTANA_MENSAJES_MS) {
+        enviosRecientes.shift();
+      }
+      if (enviosRecientes.length >= LIMITE_MENSAJES) return fallo(ack, 'DEMASIADOS_MENSAJES');
+      enviosRecientes.push(ahora);
 
       try {
         const mensaje = await salaRepository.guardarMensaje({

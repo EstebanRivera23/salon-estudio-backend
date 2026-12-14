@@ -391,3 +391,25 @@ describe('Salud del servicio', () => {
     expect(await res.json()).toMatchObject({ status: 'ok' });
   });
 });
+
+describe('S6-C07 · Anti-spam del chat', () => {
+  it('después de 5 mensajes seguidos responde DEMASIADOS_MENSAJES y no guarda el sexto', async () => {
+    const ana = await entrar('token-ana', 'SALAAAA2');
+    for (let i = 1; i <= 5; i++) {
+      const r = await emitir(ana, 'chat:enviar', { salaId: 'SALAAAA2', texto: `mensaje ${i}` });
+      expect(r.ok).toBe(true);
+    }
+    const r = await emitir(ana, 'chat:enviar', { salaId: 'SALAAAA2', texto: 'spam' });
+    expect(r.codigo).toBe('DEMASIADOS_MENSAJES');
+    expect(r.error).toBe('Estás enviando mensajes muy rápido. Espera unos segundos.');
+    expect(guardados).toHaveLength(5);
+  });
+
+  it('el límite es por persona: otra persona de la sala sí puede escribir', async () => {
+    const ana = await entrar('token-ana', 'SALAAAA2');
+    const luis = await entrar('token-luis', 'SALAAAA2');
+    for (let i = 0; i < 6; i++) await emitir(ana, 'chat:enviar', { salaId: 'SALAAAA2', texto: `a${i}` });
+    const r = await emitir(luis, 'chat:enviar', { salaId: 'SALAAAA2', texto: 'hola' });
+    expect(r.ok).toBe(true);
+  });
+});

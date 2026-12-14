@@ -4,10 +4,10 @@ API REST en **Node.js + TypeScript + Express** conectada a **Cloud Firestore** (
 
 ## En producción
 
-- **API:** https://salon-estudio-backend-ndzf.onrender.com (salud en `/api/health`)
-- **Swagger:** https://salon-estudio-backend-ndzf.onrender.com/docs
-- **Tiempo real (Socket.IO):** https://salon-estudio-realtime-97xr.onrender.com (salud en `/health`)
-- **Frontend:** https://salon-estudio-g6.vercel.app
+- **API:** https://salon-estudio-backend-os55.onrender.com (salud en `/api/health`)
+- **Swagger:** https://salon-estudio-backend-os55.onrender.com/docs
+- **Tiempo real (Socket.IO):** https://salon-estudio-realtime-hwrb.onrender.com (salud en `/health`)
+- **Frontend:** https://salon-estudio-frontend-rosy.vercel.app
 
 Los servicios de Render en plan gratuito se duermen tras 15 minutos sin uso; la primera llamada puede tardar 30 a 50 segundos.
 
@@ -38,14 +38,35 @@ Variables requeridas:
 - `FIREBASE_CLIENT_EMAIL`: Correo de la cuenta de servicio de Firebase Admin.
 - `FIREBASE_PRIVATE_KEY`: Llave privada de la cuenta de servicio de Firebase Admin.
 
+Variables opcionales (video entre redes distintas, `GET /api/rtc/ice-servers`):
+- `STUN_URLS`: Servidores STUN separados por coma (por defecto `stun:stun.l.google.com:19302`).
+- `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`: Servidor TURN (por ejemplo, Metered). Sin TURN, dos personas en redes distintas (wifi y datos, o redes de universidad) a veces no logran escucharse ni verse. En producción **sí** se configuran.
+
 ### Variables por plataforma de despliegue en producción
 
 - **En Render (Web Service Docker):**
-  - Configurar en el panel de variables de entorno: `PORT`, `FRONTEND_URL` (con la URL de Vercel), `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`.
+  - Configurar en el panel de variables de entorno: `PORT`, `FRONTEND_URL` (con la URL de Vercel, sin `/` al final), `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, y `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`.
 - **En Render, servicio de tiempo real (otro Web Service Docker del mismo repositorio, Root Directory `realtime`):**
   - `FRONTEND_URL` y las mismas tres `FIREBASE_*`. Health Check Path: `/health`.
 - **En Vercel (Frontend):**
-  - Configurar en el panel de variables de entorno: `VITE_API_URL` (con la URL pública del Web Service en Render) y `VITE_REALTIME_URL` (URL del servidor de tiempo real).
+  - Configurar en el panel de variables de entorno: `VITE_API_URL` (con la URL pública del Web Service en Render), `VITE_REALTIME_URL` (URL del servidor de tiempo real) y la configuración web de Firebase: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` (tipo *Config*, no *Secret*). Después de cambiar una variable hay que redesplegar, porque Vite las incluye al construir.
+- **En Firebase → Authentication → Settings → Authorized domains:** agregar el dominio de Vercel para que funcione el ingreso con Google.
+
+## Seguridad y estabilidad (Sprint 6 — S6-C07)
+
+| Medida | Dónde |
+|---|---|
+| Todos los endpoints de usuarios, salas e ICE exigen el token de Firebase (`401` si falta o venció) | `src/middleware/auth.ts` |
+| Solo el anfitrión puede editar o eliminar su sala (`403` para otra persona); cada quien solo edita o borra su propia cuenta (`/me`) | `src/routes/salaRoutes.ts`, `src/routes/userRoutes.ts` |
+| Validación de todos los datos que llegan (nombre, @usuario, avatar, ambiente, etc.) con mensajes claros | `src/validation/` |
+| Límite general: 120 peticiones por minuto por IP en `/api` (`429` con `Retry-After`) | `src/middleware/rateLimit.ts` (`crearLimiteGeneral`) |
+| Límite contra fuerza bruta al ingresar con @usuario: 10 intentos cada 15 minutos por IP y por usuario | `src/middleware/rateLimit.ts` |
+| Cuerpos de máximo 20 KB (`413`), JSON mal formado (`400`), ruta inexistente (`404`) y cualquier error inesperado (`500`) responden con un mensaje en español, sin detalles internos | `src/app.ts` |
+| Cabeceras `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y sin `X-Powered-By` | `src/app.ts` |
+| CORS solo para el dominio del frontend (`FRONTEND_URL`) | `src/app.ts` |
+| Tiempo real: conexión solo con token válido, eventos solo para quien está en la sala, máximo 5 mensajes de chat cada 5 segundos por persona y paquetes de máximo 100 KB | `realtime/src/` |
+
+Pruebas: `src/__tests__/seguridad.test.ts` y `realtime/src/__tests__/realtime.test.ts` (S6-C07).
 
 ## Requisitos y ejecución local directa
 

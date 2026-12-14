@@ -29,7 +29,7 @@ Desde la carpeta `realtime/`, copia `.env.example` a `.env` y completa los valor
 | Variable | Para qué |
 |---|---|
 | `PORT` | Puerto (por defecto `4000`; Render lo pone solo) |
-| `FRONTEND_URL` | Origen permitido por CORS (la URL de Vercel en producción) |
+| `FRONTEND_URL` | Origen permitido por CORS (la URL de Vercel en producción, sin `/` al final) |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | La misma cuenta de servicio que usa la API |
 
 ## Ejecutar
@@ -59,7 +59,7 @@ Para levantar **todo el sistema** (frontend, API y tiempo real) usa el `docker-c
 2. **Health Check Path:** `/health`.
    - Opcional: en *Build Filters* incluir solo `realtime/**`, para no redesplegar cuando solo cambia la API.
 3. Variables de entorno: `FRONTEND_URL` y las tres `FIREBASE_*` (mismos valores que la API).
-4. La URL pública va en Vercel como `VITE_REALTIME_URL`. En producción es https://salon-estudio-realtime-97xr.onrender.com (salud en `/health`).
+4. La URL pública va en Vercel como `VITE_REALTIME_URL`. En producción es https://salon-estudio-realtime-hwrb.onrender.com (salud en `/health`).
 
 ## Conectarse desde el frontend
 
