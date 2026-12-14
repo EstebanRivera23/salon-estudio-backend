@@ -126,3 +126,33 @@ const limitadorIngresoUsuario = crearRateLimit();
 
 export const rateLimitIngresoUsuario = limitadorIngresoUsuario.middleware;
 export const reiniciarRateLimitIngresoUsuario = limitadorIngresoUsuario.reiniciar;
+
+export const MENSAJE_DEMASIADAS_PETICIONES =
+  'Estás haciendo demasiadas peticiones seguidas. Espera un momento e intenta de nuevo.';
+
+/**
+ * Límite general por IP para toda la API (S6-C07): evita que un cliente sature el servidor.
+ * Ventana fija en memoria, sin temporizadores, con tamaño acotado.
+ */
+export function crearLimiteGeneral(opciones?: { ventanaMs?: number; maxPeticiones?: number; maxEntradas?: number }) {
+  const ventanaMs = opciones?.ventanaMs ?? 60 * 1000;
+  const maxPeticiones = opciones?.maxPeticiones ?? 120;
+  const maxEntradas = opciones?.maxEntradas ?? MAX_ENTRADAS;
+  const registros = new Map<string, RegistroLimite>();
+
+  function middleware(req: Request, res: Response, next: NextFunction) {
+    const ahora = Date.now();
+    limpiarVencidos(registros, ahora);
+    const ip = obtenerIp(req);
+    const reg = registros.get(ip);
+    if (reg && reg.intentos >= maxPeticiones) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((reg.expiraEn - ahora) / 1000))));
+      res.status(429).json({ error: MENSAJE_DEMASIADAS_PETICIONES });
+      return;
+    }
+    incrementarRegistro(registros, ip, ahora, ventanaMs, maxEntradas);
+    next();
+  }
+
+  return { middleware, reiniciar: () => registros.clear() };
+}
